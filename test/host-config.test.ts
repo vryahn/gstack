@@ -460,12 +460,9 @@ describe('golden-file regression', () => {
     fs.rmSync(GOLDEN_OUT, { recursive: true, force: true });
   });
 
-  test('every Claude outside-voice invocation selects the overridable frontier model', () => {
-    const rendered = fs.readFileSync(path.join(GOLDEN_OUT, '.agents/skills/gstack-claude/SKILL.md'), 'utf8');
-    const calls = rendered.split('\n').filter(line => line.includes('"$CLAUDE_BIN" -p'));
-    expect(calls).toHaveLength(4);
-    for (const call of calls) {
-      expect(call).toContain('--model "${GSTACK_CLAUDE_MODEL:-claude-fable-5-1}"');
+  test('Codex excludes skills that invoke or configure Claude', () => {
+    for (const skill of ['gstack-claude', 'gstack-codex', 'gstack-setup-gbrain']) {
+      expect(fs.existsSync(path.join(GOLDEN_OUT, '.agents/skills', skill))).toBe(false);
     }
   });
 
@@ -483,7 +480,11 @@ describe('golden-file regression', () => {
   test('Codex ship skill matches golden baseline', () => {
     const golden = fs.readFileSync(path.join(GOLDEN_DIR, 'codex-ship-SKILL.md'), 'utf-8');
     const current = fs.readFileSync(path.join(GOLDEN_OUT, '.agents', 'skills', 'gstack-ship', 'SKILL.md'), 'utf-8');
-    expect(current).toBe(golden);
+    const codexNativeGolden = golden
+      .replaceAll('mcp__*__AskUserQuestion', 'request_user_input')
+      .replaceAll('AskUserQuestion', 'request_user_input')
+      .replaceAll('PreToolUse', 'pre-tool hook');
+    expect(current).toBe(codexNativeGolden);
   });
 
   test('Factory ship skill matches golden baseline', () => {

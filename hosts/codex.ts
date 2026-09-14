@@ -22,7 +22,9 @@ const codex = defineHost({
   // ETHOS.md) — that behavior lives in setup's create_agents_sidecar, not here.
   generation: {
     generateMetadata: true,
-    skipSkills: ['codex'],  // Codex skill is a Claude wrapper around codex exec
+    // Avoid wrappers that recursively launch/configure a different agent host.
+    // Codex uses its native CLI for /spec execution and does not expose GBrain.
+    skipSkills: ['codex', 'claude', 'setup-gbrain'],
   },
 
   // Non-mechanical rewrites: the global path becomes $GSTACK_ROOT (resolved by
@@ -34,7 +36,20 @@ const codex = defineHost({
     { from: '.claude/skills/review', to: '.agents/skills/gstack/review' },
     { from: '.claude/skills', to: '.agents/skills' },
     { from: 'CLAUDE.md', to: 'AGENTS.md' },
+    { from: 'claude -p', to: 'codex exec -' },
+    { from: 'claude --resume', to: 'codex resume --last --include-non-interactive' },
   ],
+
+  // Codex Desktop exposes request_user_input rather than Claude's hook/tool
+  // names. Keep the workflow semantics and its prose fallback host-neutral.
+  toolRewrites: {
+    'mcp__*__AskUserQuestion': 'request_user_input',
+    'AskUserQuestion': 'request_user_input',
+    'PreToolUse': 'pre-tool hook',
+    'PermissionMode': 'permission mode',
+    'mcp__claude': 'Codex connector',
+    'claude-in-chrome': 'browser automation',
+  },
 
   // The cross-model resolvers all shell out to Codex — Codex can't invoke itself.
   suppressedResolvers: [...CROSS_MODEL_RESOLVERS, ...GBRAIN_RESOLVERS],
